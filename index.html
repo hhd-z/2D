@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đi Bộ Mùa Đông - Hoàng Hôn Công Viên</title>
+    <!-- Tải Tailwind CSS và Font Inter hỗ trợ tiếng Việt -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a1625;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        /* Tùy chỉnh thanh trượt (range slider) hiện đại */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.2);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fb923c;
+            border: 2px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #f97316;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fb923c;
+            border: 2px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+    <!-- Canvas chính hiển thị hoạt ảnh 2D -->
+    <canvas id="sceneCanvas"></canvas>
+
+    <!-- Bảng điều khiển kính mờ hiện đại ở phía dưới -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[94%] max-w-2xl z-20">
+        <div class="bg-slate-900/55 backdrop-blur-md border border-white/15 rounded-2xl p-4 sm:p-5 shadow-2xl text-white">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 items-center">
+                
+                <!-- Khu vực chỉnh chiều cao -->
+                <div class="space-y-3">
+                    <!-- Thanh trượt bạn nam -->
+                    <div class="flex flex-col gap-1">
+                        <div class="flex justify-between items-center text-xs sm:text-sm">
+                            <span class="font-medium text-orange-100 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+                                Chiều cao bạn nam
+                            </span>
+                            <span id="maleHeightVal" class="font-bold text-white bg-white/10 px-2 py-0.5 rounded-md tabular-nums">160 cm</span>
+                        </div>
+                        <input id="maleHeightSlider" type="range" min="140" max="200" value="160" class="w-full">
+                    </div>
+
+                    <!-- Thanh trượt bạn nữ -->
+                    <div class="flex flex-col gap-1">
+                        <div class="flex justify-between items-center text-xs sm:text-sm">
+                            <span class="font-medium text-orange-100 flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>
+                                Chiều cao bạn nữ
+                            </span>
+                            <span id="femaleHeightVal" class="font-bold text-white bg-white/10 px-2 py-0.5 rounded-md tabular-nums">158 cm</span>
+                        </div>
+                        <input id="femaleHeightSlider" type="range" min="140" max="200" value="158" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Khu vực chọn tốc độ bước đi -->
+                <div class="flex flex-col gap-2 sm:border-l sm:border-white/15 sm:pl-6">
+                    <span class="text-xs sm:text-sm font-medium text-orange-100">Tốc độ bước đi</span>
+                    <div class="grid grid-cols-3 gap-2" id="speedControls">
+                        <button data-speed="slow" class="speed-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-white/10 hover:bg-white/20 text-white/85 border border-white/10">
+                            Đi chậm
+                        </button>
+                        <button data-speed="normal" class="speed-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-lg shadow-orange-500/30 border border-orange-300/40">
+                            Vừa
+                        </button>
+                        <button data-speed="fast" class="speed-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-white/10 hover:bg-white/20 text-white/85 border border-white/10">
+                            Đi nhanh
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ỨNG DỤNG HOẠT ẢNH 2D: ĐI BỘ CÔNG VIÊN MÙA ĐÔNG LÚC HOÀNG HÔN
+         * - Nhân vật: Bạn nam (160cm) & Bạn nữ (158cm), tóc nâu đen (#2b1d16), mặc đồ mùa đông.
+         * - Cơ chế IK 2 khớp giúp tay nắm nhau tự nhiên ở mọi tỷ lệ chiều cao (140-200cm).
+         * - Hiệu ứng: Parallax nhiều lớp, cây trơ lá phủ tuyết, đèn đường ấm, tuyết rơi, hơi thở lạnh.
+         */
+
+        const canvas = document.getElementById('sceneCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Trạng thái điều khiển
+        const state = {
+            maleHeightCm: 160,
+            femaleHeightCm: 158,
+            // Tốc độ mục tiêu & tốc độ hiện tại (nội suy mượt mà)
+            targetSpeed: 1.0,
+            currentSpeed: 1.0,
+            walkPhase: 0,
+            worldOffset: 0,
+            time: 0
+        };
+
+        // Cấu hình các mức tốc độ
+        const SPEED_PRESETS = {
+            slow: 0.55,
+            normal: 1.0,
+            fast: 1.65
+        };
+
+        // Kích thước logic của màn hình
+        let W = window.innerWidth;
+        let H = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // Các mảng thực thể môi trường
+        let snowflakes = [];
+        let breathParticles = [];
+        let treesFar = [];
+        let treesMid = [];
+        let lamps = [];
+        let benches = [];
+
+        // Bộ đếm thời gian thở ra hơi lạnh
+        let maleBreathTimer = 0.8;
+        let femaleBreathTimer = 2.1;
+
+        /**
+         * Khởi tạo kích thước Canvas chuẩn Retina/DPR và các vật thể nền
+         */
+        function resizeCanvas() {
+            W = window.innerWidth;
+            H = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = W * dpr;
+            canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            initEnvironment();
+        }
+
+        /**
+         * Khởi tạo tuyết rơi, cây mùa đông, đèn đường và ghế công viên
+         */
+        function initEnvironment() {
+            // Tuyết rơi 3 lớp (xa, trung, gần)
+            snowflakes = [];
+            const snowCount = Math.floor((W * H) / 7500);
+            for (let i = 0; i < Math.max(85, Math.min(200, snowCount)); i++) {
+                const layer = Math.random(); // 0..1 (gần hơn khi lớn hơn)
+                snowflakes.push({
+                    x: Math.random() * W,
+                    y: Math.random() * H,
+                    r: 1.1 + layer * 2.6,
+                    speedY: 22 + layer * 45,
+                    speedX: -(18 + layer * 35), // Gió thổi nhẹ từ phải sang trái
+                    swayAmp: 8 + layer * 14,
+                    swayFreq: 0.8 + Math.random() * 1.4,
+                    phase: Math.random() * Math.PI * 2,
+                    alpha: 0.35 + layer * 0.55,
+                    layer: layer
+                });
+            }
+
+            // Hàng cây xa (bóng mờ)
+            treesFar = [];
+            const farSpan = Math.max(W + 600, 1800);
+            for (let x = 0; x < farSpan; x += 150 + Math.random() * 110) {
+                treesFar.push({
+                    x: x,
+                    scale: 0.7 + Math.random() * 0.55,
+                    seed: Math.floor(Math.random() * 1000)
+                });
+            }
+
+            // Hàng cây trung cảnh (cây trơ lá phủ tuyết chi tiết)
+            treesMid = [];
+            const midSpan = Math.max(W + 800, 2200);
+            for (let x = 80; x < midSpan; x += 260 + Math.random() * 180) {
+                treesMid.push({
+                    x: x,
+                    scale: 0.85 + Math.random() * 0.45,
+                    seed: Math.floor(Math.random() * 1000)
+                });
+            }
+
+            // Đèn đường công viên
+            lamps = [];
+            const lampSpan = Math.max(W + 900, 2400);
+            for (let x = 180; x < lampSpan; x += 460) {
+                lamps.push({ x: x });
+            }
+
+            // Ghế gỗ công viên phủ tuyết
+            benches = [];
+            const benchSpan = Math.max(W + 900, 2400);
+            for (let x = 360; x < benchSpan; x += 620) {
+                benches.push({ x: x });
+            }
+        }
+
+        // Hàm sinh số ngẫu nhiên giả định (deterministic) cho dáng cành cây cố định
+        function seededRandom(seed) {
+            const x = Math.sin(seed) * 10000;
+            return x - Math.floor(x);
+        }
+
+        /**
+         * Vẽ bầu trời hoàng hôn mùa đông & mặt trời lặn thấp
+         */
+        function drawSkyAndSun(groundY) {
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            skyGrad.addColorStop(0.0, '#1e1b38');   // Tím đêm trên cao
+            skyGrad.addColorStop(0.32, '#4a2c5a');  // Tím hồng
+            skyGrad.addColorStop(0.62, '#a84a64');  // Hồng trầm hoàng hôn
+            skyGrad.addColorStop(0.84, '#e67e55');  // Cam ấm
+            skyGrad.addColorStop(1.0, '#fbd09c');   // Vàng cam chân trời
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, W, groundY + 10);
+
+            // Mặt trời lặn thấp ở phía bên phải (hướng hai người đang đi tới)
+            const sunX = W * 0.74;
+            const sunY = groundY - Math.min(H * 0.14, 110);
+            const sunRadius = Math.min(W, H) * 0.065;
+
+            // Quầng sáng lớn của mặt trời
+            const glowGrad = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.2, sunX, sunY, sunRadius * 5.2);
+            glowGrad.addColorStop(0, 'rgba(255, 236, 195, 0.85)');
+            glowGrad.addColorStop(0.25, 'rgba(255, 178, 120, 0.42)');
+            glowGrad.addColorStop(0.6, 'rgba(235, 115, 95, 0.14)');
+            glowGrad.addColorStop(1, 'rgba(235, 115, 95, 0)');
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunRadius * 5.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Đĩa mặt trời dịu nhẹ
+            ctx.fillStyle = 'rgba(255, 244, 218, 0.92)';
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mây hoàng hôn mảnh trôi cực chậm
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 200, 170, 0.16)';
+            const cloudOffset = (state.worldOffset * 0.03) % (W + 400);
+            for (let i = 0; i < 4; i++) {
+                const cx = ((i * 380 - cloudOffset) % (W + 400) + (W + 400)) % (W + 400) - 200;
+                const cy = H * (0.14 + (i % 3) * 0.09);
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, 110 + i * 20, 14 + (i % 2) * 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * Vẽ đồi tuyết xa & hàng cây trơ lá mờ (Far Parallax)
+         */
+        function drawFarBackground(groundY) {
+            // Đồi tuyết xa ánh tím hồng
+            ctx.fillStyle = '#533b5c';
+            ctx.beginPath();
+            ctx.moveTo(0, groundY);
+            const hillSpan = W + 200;
+            const offset = (state.worldOffset * 0.12) % 600;
+            for (let x = -100; x <= hillSpan; x += 40) {
+                const worldX = x + offset;
+                const y = groundY - 32 - Math.sin(worldX * 0.004) * 18 - Math.cos(worldX * 0.009) * 10;
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(W, groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Hàng cây xa
+            const farSpan = Math.max(W + 600, 1800);
+            const farOffset = state.worldOffset * 0.22;
+            treesFar.forEach(t => {
+                let x = ((t.x - farOffset) % farSpan + farSpan) % farSpan - 200;
+                if (x < -150 || x > W + 150) return;
+                drawBareTree(x, groundY - 20, 95 * t.scale, 6 * t.scale, '#3b2945', null, t.seed, 3);
+            });
+        }
+
+        /**
+         * Vẽ cây mùa đông trơ lá đệ quy (có tùy chọn lớp tuyết bám trên cành)
+         */
+        function drawBareTree(x, y, length, thickness, color, snowColor, seed, depth) {
+            ctx.save();
+            ctx.translate(x, y);
+            drawBranch(0, 0, -Math.PI / 2, length, thickness, color, snowColor, seed, depth);
+            ctx.restore();
+        }
+
+        function drawBranch(x, y, angle, len, thick, color, snowColor, seed, depth) {
+            if (depth <= 0 || len < 6) return;
+
+            const endX = x + Math.cos(angle) * len;
+            const endY = y + Math.sin(angle) * len;
+
+            // Thân/cành chính
+            ctx.strokeStyle = color;
+            ctx.lineWidth = thick;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+
+            // Lớp tuyết mỏng bám mặt trên của cành nghiêng
+            if (snowColor && depth <= 3 && Math.abs(Math.cos(angle)) > 0.22) {
+                ctx.strokeStyle = snowColor;
+                ctx.lineWidth = Math.max(1.2, thick * 0.45);
+                ctx.beginPath();
+                ctx.moveTo(x, y - thick * 0.35);
+                ctx.lineTo(endX, endY - thick * 0.35);
+                ctx.stroke();
+            }
+
+            const r1 = seededRandom(seed + depth * 13.7);
+            const r2 = seededRandom(seed + depth * 29.3);
+
+            const spread1 = 0.32 + r1 * 0.28;
+            const spread2 = 0.30 + r2 * 0.28;
+
+            drawBranch(endX, endY, angle - spread1, len * (0.64 + r1 * 0.12), thick * 0.65, color, snowColor, seed + 17, depth - 1);
+            drawBranch(endX, endY, angle + spread2, len * (0.62 + r2 * 0.14), thick * 0.65, color, snowColor, seed + 43, depth - 1);
+
+            if (depth >= 3 && r1 > 0.45) {
+                drawBranch(endX, endY, angle + (r2 - 0.5) * 0.3, len * 0.55, thick * 0.55, color, snowColor, seed + 71, depth - 2);
+            }
+        }
+
+        /**
+         * Vẽ lớp công viên trung cảnh: cây phủ tuyết, ghế gỗ, đèn đường vàng ấm
+         */
+        function drawMidgroundPark(groundY) {
+            const midOffset = state.worldOffset * 0.58;
+
+            // Thảm tuyết phía sau lối đi
+            const snowBackGrad = ctx.createLinearGradient(0, groundY - 26, 0, groundY + 6);
+            snowBackGrad.addColorStop(0, '#d8c5d6');
+            snowBackGrad.addColorStop(1, '#f3e5ea');
+            ctx.fillStyle = snowBackGrad;
+            ctx.fillRect(0, groundY - 24, W, 32);
+
+            // Cây trơ lá phủ tuyết trung cảnh
+            const midSpan = Math.max(W + 800, 2200);
+            treesMid.forEach(t => {
+                let x = ((t.x - midOffset) % midSpan + midSpan) % midSpan - 250;
+                if (x < -220 || x > W + 220) return;
+                drawBareTree(x, groundY - 12, 130 * t.scale, 11 * t.scale, '#2e2236', 'rgba(255, 245, 248, 0.75)', t.seed, 4);
+            });
+
+            // Ghế gỗ công viên phủ tuyết
+            const benchSpan = Math.max(W + 900, 2400);
+            benches.forEach(b => {
+                let x = ((b.x - midOffset) % benchSpan + benchSpan) % benchSpan - 200;
+                if (x < -120 || x > W + 120) return;
+                drawParkBench(x, groundY - 10);
+            });
+
+            // Đèn đường công viên tỏa ánh sáng vàng ấm
+            const lampSpan = Math.max(W + 900, 2400);
+            lamps.forEach(l => {
+                let x = ((l.x - midOffset) % lampSpan + lampSpan) % lampSpan - 200;
+                if (x < -180 || x > W + 180) return;
+                drawStreetLamp(x, groundY - 12);
+            });
+        }
+
+        function drawParkBench(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            // Chân sắt
+            ctx.fillStyle = '#241e2e';
+            ctx.fillRect(-34, -18, 5, 18);
+            ctx.fillRect(29, -18, 5, 18);
+            // Tựa lưng gỗ
+            ctx.fillStyle = '#5c3c36';
+            ctx.fillRect(-38, -32, 76, 7);
+            ctx.fillRect(-38, -23, 76, 6);
+            // Mặt ghế
+            ctx.fillStyle = '#6e473f';
+            ctx.fillRect(-40, -15, 80, 5);
+            // Tuyết phủ trên tựa lưng và mặt ghế
+            ctx.fillStyle = '#fdf4f5';
+            ctx.beginPath();
+            ctx.roundRect(-38, -34, 76, 4, 2);
+            ctx.roundRect(-40, -17, 80, 3.5, 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawStreetLamp(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            const poleH = Math.min(H * 0.34, 210);
+
+            // Cột đèn
+            ctx.fillStyle = '#231c2e';
+            ctx.fillRect(-3, -poleH, 6, poleH);
+            ctx.fillRect(-7, -8, 14, 8); // Đế cột
+
+            // Đỉnh đèn cổ điển
+            ctx.beginPath();
+            ctx.moveTo(-11, -poleH);
+            ctx.lineTo(11, -poleH);
+            ctx.lineTo(7, -poleH - 18);
+            ctx.lineTo(-7, -poleH - 18);
+            ctx.closePath();
+            ctx.fillStyle = '#fff3c4';
+            ctx.fill();
+
+            // Mái đèn
+            ctx.fillStyle = '#231c2e';
+            ctx.beginPath();
+            ctx.moveTo(-14, -poleH - 18);
+            ctx.lineTo(14, -poleH - 18);
+            ctx.lineTo(0, -poleH - 27);
+            ctx.closePath();
+            ctx.fill();
+
+            // Tuyết nhỏ trên mái đèn
+            ctx.fillStyle = '#fff5f7';
+            ctx.beginPath();
+            ctx.moveTo(-11, -poleH - 19);
+            ctx.lineTo(11, -poleH - 19);
+            ctx.lineTo(0, -poleH - 28);
+            ctx.closePath();
+            ctx.fill();
+
+            // Quầng sáng vàng ấm áp
+            const lightY = -poleH - 9;
+            const glow = ctx.createRadialGradient(0, lightY, 4, 0, lightY, 95);
+            glow.addColorStop(0, 'rgba(255, 224, 140, 0.72)');
+            glow.addColorStop(0.35, 'rgba(255, 190, 100, 0.28)');
+            glow.addColorStop(1, 'rgba(255, 170, 80, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, lightY, 95, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        /**
+         * Vẽ lối đi lát đá phủ tuyết (Near Parallax - khớp tốc độ chân bước)
+         */
+        function drawWalkway(groundY) {
+            // Nền lối đi
+            const pathH = H - groundY;
+            const pathGrad = ctx.createLinearGradient(0, groundY, 0, H);
+            pathGrad.addColorStop(0, '#c8b8c9');
+            pathGrad.addColorStop(0.28, '#b2a1b5');
+            pathGrad.addColorStop(1, '#7c6d87');
+            ctx.fillStyle = pathGrad;
+            ctx.fillRect(0, groundY, W, pathH);
+
+            // Đường viền tuyết hai mép lối đi
+            ctx.fillStyle = '#f8edf0';
+            ctx.fillRect(0, groundY - 4, W, 8);
+
+            // Các phiến đá lát trôi theo tốc độ đi bộ thực tế
+            const tileSpacing = 86;
+            const tileOffset = state.worldOffset % tileSpacing;
+            ctx.strokeStyle = 'rgba(95, 78, 108, 0.28)';
+            ctx.lineWidth = 2;
+            for (let x = -tileSpacing; x < W + tileSpacing; x += tileSpacing) {
+                const drawX = x - tileOffset;
+                ctx.beginPath();
+                ctx.moveTo(drawX, groundY + 4);
+                ctx.lineTo(drawX - 28, groundY + 46);
+                ctx.stroke();
+
+                // Mảng tuyết nhỏ đọng trên lối đi
+                ctx.fillStyle = 'rgba(255, 248, 250, 0.55)';
+                ctx.beginPath();
+                ctx.ellipse(drawX + 22, groundY + 18, 24, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Lớp tuyết tiền cảnh dưới cùng (tạo chiều sâu)
+            const fgGrad = ctx.createLinearGradient(0, groundY + 44, 0, H);
+            fgGrad.addColorStop(0, 'rgba(245, 232, 238, 0.92)');
+            fgGrad.addColorStop(1, '#d3c1d4');
+            ctx.fillStyle = fgGrad;
+            ctx.fillRect(0, groundY + 44, W, Math.max(0, H - (groundY + 44)));
+        }
+
+        /**
+         * Giải Inverse Kinematics (IK) 2 khớp đơn giản cho cánh tay
+         * Giúp cánh tay bạn nam và bạn nữ luôn nối mượt vào điểm nắm tay
+         */
+        function solve2BoneIK(sx, sy, tx, ty, l1, l2, bendDir) {
+            const dx = tx - sx;
+            const dy = ty - sy;
+            let dist = Math.hypot(dx, dy);
+            const maxDist = (l1 + l2) * 0.985;
+            const minDist = Math.abs(l1 - l2) + 2;
+            dist = Math.max(minDist, Math.min(maxDist, dist));
+
+            const baseAngle = Math.atan2(dy, dx);
+            const cosAngle = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist);
+            const clampedCos = Math.max(-1, Math.min(1, cosAngle));
+            const offsetAngle = Math.acos(clampedCos);
+
+            const elbowAngle = baseAngle + bendDir * offsetAngle;
+            const ex = sx + Math.cos(elbowAngle) * l1;
+            const ey = sy + Math.sin(elbowAngle) * l1;
+
+            // Điểm bàn tay thực tế (nếu khoảng cách vượt quá sải tay)
+            const hx = sx + Math.cos(baseAngle) * dist;
+            const hy = sy + Math.sin(baseAngle) * dist;
+
+            return { ex, ey, hx, hy };
+        }
+
+        /**
+         * Tính toán khung xương & thông số tỷ lệ của 1 nhân vật theo chiều cao (cm)
+         */
+        function computeCharacterMetrics(heightCm, centerX, footY, walkPhase, isMale) {
+            // Quy đổi cm -> px dựa theo chiều cao màn hình, giữ khoảng trống cho nhãn & bảng điều khiển
+            const pxPerCm = Math.min(H * 0.00205, W * 0.0028, 1.55);
+            const totalH = heightCm * pxPerCm;
+
+            // Độ nhún nhẹ theo nhịp bước đi
+            const bounce = Math.abs(Math.sin(walkPhase)) * (totalH * 0.022);
+
+            const headR = totalH * 0.088;
+            const headTopY = footY - totalH - bounce;
+            const headCenterY = headTopY + headR;
+            const neckY = headCenterY + headR * 0.92;
+            const shoulderY = neckY + totalH * 0.04;
+            const hipY = footY - totalH * 0.48 - bounce;
+            const legLen = footY - hipY;
+            const armUpperLen = totalH * 0.165;
+            const armLowerLen = totalH * 0.155;
+
+            return {
+                totalH,
+                headR,
+                headTopY,
+                headCenterY,
+                neckY,
+                shoulderY,
+                hipY,
+                legLen,
+                armUpperLen,
+                armLowerLen,
+                x: centerX,
+                footY,
+                bounce,
+                isMale
+            };
+        }
+
+        /**
+         * Vẽ 1 chân (đùi + cẳng chân + giày bốt mùa đông)
+         */
+        function drawLeg(hipX, hipY, legLen, phase, isBackLeg, pantsColor, bootColor, scale) {
+            const stride = Math.sin(phase) * 0.44;
+            const kneeBend = Math.max(0, -Math.cos(phase)) * 0.52;
+
+            const upperLen = legLen * 0.52;
+            const lowerLen = legLen * 0.48;
+
+            const kneeX = hipX + Math.sin(stride) * upperLen;
+            const kneeY = hipY + Math.cos(stride) * upperLen;
+
+            const footAngle = stride - kneeBend;
+            const ankleX = kneeX + Math.sin(footAngle) * lowerLen;
+            const ankleY = kneeY + Math.cos(footAngle) * lowerLen;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Quần
+            ctx.strokeStyle = pantsColor;
+            ctx.lineWidth = Math.max(6, scale * 0.056);
+            ctx.beginPath();
+            ctx.moveTo(hipX, hipY);
+            ctx.lineTo(kneeX, kneeY);
+            ctx.lineTo(ankleX, ankleY);
+            ctx.stroke();
+
+            // Giày bốt mùa đông
+            const bootW = scale * 0.095;
+            const bootH = scale * 0.042;
+            ctx.fillStyle = bootColor;
+            ctx.beginPath();
+            ctx.roundRect(ankleX - bootW * 0.3, ankleY - bootH * 0.45, bootW, bootH, bootH * 0.4);
+            ctx.fill();
+
+            // Cổ lông bốt nhẹ
+            ctx.fillStyle = isBackLeg ? '#cfc4c0' : '#ece2de';
+            ctx.fillRect(ankleX - bootW * 0.28, ankleY - bootH * 0.65, bootW * 0.55, bootH * 0.3);
+
+            ctx.restore();
+        }
+
+        /**
+         * Vẽ cánh tay tự do (tay không nắm nhau)
+         */
+        function drawFreeArm(sx, sy, upperLen, lowerLen, swingAngle, coatColor, gloveColor, scale) {
+            const elbowX = sx + Math.sin(swingAngle) * upperLen;
+            const elbowY = sy + Math.cos(swingAngle) * upperLen;
+            const handAngle = swingAngle + 0.25;
+            const handX = elbowX + Math.sin(handAngle) * lowerLen;
+            const handY = elbowY + Math.cos(handAngle) * lowerLen;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = coatColor;
+            ctx.lineWidth = Math.max(5.5, scale * 0.05);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(elbowX, elbowY);
+            ctx.lineTo(handX, handY);
+            ctx.stroke();
+
+            // Găng tay ấm
+            ctx.fillStyle = gloveColor;
+            ctx.beginPath();
+            ctx.arc(handX, handY, Math.max(3.5, scale * 0.025), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        /**
+         * Vẽ cánh tay đang nối tới điểm nắm tay (dùng IK)
+         */
+        function drawHoldingArm(sx, sy, tx, ty, upperLen, lowerLen, bendDir, coatColor, scale) {
+            const ik = solve2BoneIK(sx, sy, tx, ty, upperLen, lowerLen, bendDir);
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = coatColor;
+            ctx.lineWidth = Math.max(5.5, scale * 0.05);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(ik.ex, ik.ey);
+            ctx.lineTo(ik.hx, ik.hy);
+            ctx.stroke();
+            ctx.restore();
+            return { hx: ik.hx, hy: ik.hy };
+        }
+
+        /**
+         * Vẽ phần đầu & khuôn mặt góc nhìn ngang (hướng sang phải)
+         */
+        function drawHeadAndHair(m, phase) {
+            const { x, headCenterY, headR, isMale } = m;
+            const hairColor = '#2b1d16'; // Nâu đen chuẩn yêu cầu
+
+            ctx.save();
+
+            // Tóc dài xõa phía sau cho bạn nữ (bay nhẹ theo nhịp bước)
+            if (!isMale) {
+                const sway = Math.sin(phase - 0.8) * (headR * 0.32) + Math.sin(state.time * 2.2) * (headR * 0.14);
+                ctx.fillStyle = hairColor;
+                ctx.beginPath();
+                ctx.moveTo(x - headR * 0.25, headCenterY - headR * 0.92);
+                ctx.bezierCurveTo(
+                    x - headR * 1.45, headCenterY - headR * 0.4,
+                    x - headR * 1.55 + sway, headCenterY + headR * 1.6,
+                    x - headR * 1.05 + sway * 1.35, headCenterY + headR * 3.15
+                );
+                ctx.quadraticCurveTo(
+                    x - headR * 0.25 + sway * 0.7, headCenterY + headR * 2.75,
+                    x + headR * 0.05, headCenterY + headR * 1.45
+                );
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Cổ
+            ctx.fillStyle = '#f3cbb2';
+            ctx.fillRect(x - headR * 0.28, headCenterY + headR * 0.65, headR * 0.56, headR * 0.55);
+
+            // Khuôn mặt (góc ngang hướng phải)
+            ctx.fillStyle = '#fbd8c0';
+            ctx.beginPath();
+            ctx.arc(x, headCenterY, headR * 0.92, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mũi nhỏ góc ngang
+            ctx.beginPath();
+            ctx.moveTo(x + headR * 0.86, headCenterY - headR * 0.08);
+            ctx.lineTo(x + headR * 1.04, headCenterY + headR * 0.08);
+            ctx.lineTo(x + headR * 0.86, headCenterY + headR * 0.16);
+            ctx.fill();
+
+            // Má hồng nhẹ vì trời lạnh
+            ctx.fillStyle = 'rgba(244, 114, 114, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(x + headR * 0.42, headCenterY + headR * 0.2, headR * 0.22, headR * 0.13, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Mắt (góc ngang)
+            ctx.fillStyle = '#241812';
+            ctx.beginPath();
+            ctx.ellipse(x + headR * 0.5, headCenterY - headR * 0.08, headR * 0.085, headR * 0.11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Nụ cười mỉm ấm áp
+            ctx.strokeStyle = '#9c5a4c';
+            ctx.lineWidth = Math.max(1.2, headR * 0.07);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(x + headR * 0.62, headCenterY + headR * 0.34, headR * 0.16, 0.15, Math.PI * 0.65);
+            ctx.stroke();
+
+            // Phần tóc trên đỉnh & mái (nâu đen #2b1d16)
+            ctx.fillStyle = hairColor;
+            if (isMale) {
+                // Tóc ngắn gọn gàng cho bạn nam
+                ctx.beginPath();
+                ctx.arc(x - headR * 0.06, headCenterY - headR * 0.12, headR * 1.02, Math.PI * 0.68, Math.PI * 2.02);
+                ctx.quadraticCurveTo(x + headR * 0.85, headCenterY - headR * 0.35, x + headR * 0.35, headCenterY - headR * 0.3);
+                ctx.quadraticCurveTo(x - headR * 0.15, headCenterY - headR * 0.1, x - headR * 0.35, headCenterY + headR * 0.45);
+                ctx.closePath();
+                ctx.fill();
+
+                // Vài lọn mái ngắn phía trước
+                ctx.beginPath();
+                ctx.moveTo(x + headR * 0.3, headCenterY - headR * 0.85);
+                ctx.quadraticCurveTo(x + headR * 1.02, headCenterY - headR * 0.65, x + headR * 0.95, headCenterY - headR * 0.25);
+                ctx.quadraticCurveTo(x + headR * 0.55, headCenterY - headR * 0.45, x + headR * 0.15, headCenterY - headR * 0.45);
+                ctx.fill();
+            } else {
+                // Tóc mái & đỉnh đầu mềm mại cho bạn nữ
+                ctx.beginPath();
+                ctx.arc(x - headR * 0.06, headCenterY - headR * 0.1, headR * 1.02, Math.PI * 0.58, Math.PI * 1.98);
+                ctx.quadraticCurveTo(x + headR * 0.82, headCenterY - headR * 0.35, x + headR * 0.32, headCenterY - headR * 0.22);
+                ctx.quadraticCurveTo(x - headR * 0.05, headCenterY + headR * 0.2, x - headR * 0.28, headCenterY + headR * 0.78);
+                ctx.closePath();
+                ctx.fill();
+
+                // Lọn tóc mai rủ nhẹ bên má
+                const sideSway = Math.sin(phase) * (headR * 0.08);
+                ctx.beginPath();
+                ctx.moveTo(x + headR * 0.12, headCenterY - headR * 0.4);
+                ctx.quadraticCurveTo(x + headR * 0.18 + sideSway, headCenterY + headR * 0.45, x - headR * 0.08 + sideSway, headCenterY + headR * 1.05);
+                ctx.quadraticCurveTo(x - headR * 0.28, headCenterY + headR * 0.4, x - headR * 0.2, headCenterY - headR * 0.35);
+                ctx.fill();
+            }
+
+            // Ánh sáng viền hoàng hôn ấm áp trên đỉnh tóc
+            ctx.strokeStyle = 'rgba(255, 195, 130, 0.45)';
+            ctx.lineWidth = Math.max(1.2, headR * 0.09);
+            ctx.beginPath();
+            ctx.arc(x, headCenterY - headR * 0.1, headR * 0.98, -Math.PI * 0.38, -Math.PI * 0.02);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        /**
+         * Vẽ thân áo mùa đông & khăn choàng cổ bay nhẹ
+         */
+        function drawTorsoAndScarf(m, phase, coatColor, scarfColor) {
+            const { x, shoulderY, hipY, neckY, totalH, isMale } = m;
+            ctx.save();
+
+            // Thân áo khoác mùa đông
+            ctx.fillStyle = coatColor;
+            ctx.beginPath();
+            if (isMale) {
+                // Áo khoác phao/măng tô nam dáng đứng gọn
+                const topW = totalH * 0.088;
+                const botW = totalH * 0.102;
+                ctx.moveTo(x - topW, shoulderY);
+                ctx.lineTo(x + topW * 0.92, shoulderY);
+                ctx.lineTo(x + botW * 0.95, hipY + totalH * 0.08);
+                ctx.lineTo(x - botW, hipY + totalH * 0.08);
+                ctx.closePath();
+                ctx.fill();
+
+                // Đường chần bông nhẹ của áo phao
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+                ctx.lineWidth = 1.5;
+                for (let i = 1; i <= 3; i++) {
+                    const ly = shoulderY + (hipY - shoulderY + totalH * 0.06) * (i / 4);
+                    ctx.beginPath();
+                    ctx.moveTo(x - topW * 0.95, ly);
+                    ctx.lineTo(x + topW * 0.9, ly);
+                    ctx.stroke();
+                }
+            } else {
+                // Áo khoác dạ nữ dáng chữ A ấm áp
+                const topW = totalH * 0.075;
+                const botW = totalH * 0.135;
+                ctx.moveTo(x - topW, shoulderY);
+                ctx.lineTo(x + topW * 0.88, shoulderY);
+                ctx.lineTo(x + botW * 0.92, hipY + totalH * 0.14);
+                ctx.lineTo(x - botW, hipY + totalH * 0.14);
+                ctx.closePath();
+                ctx.fill();
+
+                // Hàng cúc áo dạ nhỏ
+                ctx.fillStyle = 'rgba(65, 42, 32, 0.45)';
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.arc(x + topW * 0.55, shoulderY + totalH * (0.08 + i * 0.075), Math.max(1.8, totalH * 0.01), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Khăn choàng cổ quấn ấm
+            const scarfW = totalH * 0.095;
+            const scarfH = totalH * 0.045;
+            ctx.fillStyle = scarfColor;
+            ctx.beginPath();
+            ctx.roundRect(x - scarfW * 0.55, neckY - scarfH * 0.15, scarfW * 1.15, scarfH, scarfH * 0.45);
+            ctx.fill();
+
+            // Đuôi khăn choàng bay nhẹ phía sau lưng
+            const scarfSway = Math.sin(phase - 0.5) * (totalH * 0.025) + Math.sin(state.time * 2.5) * (totalH * 0.012);
+            ctx.beginPath();
+            ctx.moveTo(x - scarfW * 0.42, neckY + scarfH * 0.35);
+            ctx.quadraticCurveTo(
+                x - scarfW * 1.15, neckY + totalH * 0.06 + scarfSway * 0.5,
+                x - scarfW * 1.35 + scarfSway, neckY + totalH * 0.15
+            );
+            ctx.lineTo(x - scarfW * 0.85 + scarfSway, neckY + totalH * 0.17);
+            ctx.quadraticCurveTo(
+                x - scarfW * 0.65, neckY + totalH * 0.08,
+                x - scarfW * 0.15, neckY + scarfH * 0.5
+            );
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        /**
+         * Vẽ cả 2 nhân vật đi sát nhau (lệch nhẹ chiều sâu) & nắm tay nhau tự nhiên
+         */
+        function drawCouple(groundY) {
+            const centerX = W * 0.47;
+            // Khoảng cách ngang nhỏ để nhìn rõ cả 2 mặt và tay nắm ở giữa
+            const sepX = Math.min(34, W * 0.045);
+
+            // Bạn nam ở lớp sau hơi chếch bên phải; bạn nữ ở lớp trước hơi chếch bên trái
+            const maleX = centerX + sepX;
+            const femaleX = centerX - sepX;
+            const maleFootY = groundY + 12;
+            const femaleFootY = groundY + 18;
+
+            const malePhase = state.walkPhase;
+            // Bạn nữ bước đồng điệu nhẹ (lệch pha rất nhỏ cho tự nhiên)
+            const femalePhase = state.walkPhase + 0.35;
+
+            const m = computeCharacterMetrics(state.maleHeightCm, maleX, maleFootY, malePhase, true);
+            const f = computeCharacterMetrics(state.femaleHeightCm, femaleX, femaleFootY, femalePhase, false);
+
+            // Điểm nắm tay ở giữa 2 người, tự động thích ứng chiều cao thực tế
+            const handSwingX = Math.sin(state.walkPhase) * 6;
+            const handSwingY = Math.cos(state.walkPhase * 2) * 3;
+            const idealHandX = (m.x + f.x) * 0.5 + handSwingX;
+            const idealHandY = ((m.hipY + m.totalH * 0.02) + (f.hipY + f.totalH * 0.02)) * 0.5 + handSwingY;
+
+            // Bóng đổ mềm dưới chân trên nền tuyết
+            ctx.fillStyle = 'rgba(58, 42, 74, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(m.x, m.footY + 2, m.totalH * 0.16, 6, 0, 0, Math.PI * 2);
+            ctx.ellipse(f.x, f.footY + 2, f.totalH * 0.16, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ================= 1. VẼ BẠN NAM (Lớp sau - bên phải) =================
+            // Chân sau & tay tự do (tay phải - phía xa)
+            drawLeg(m.x, m.hipY, m.legLen, malePhase + Math.PI, true, '#1e2433', '#2d2424', m.totalH);
+            drawFreeArm(m.x, m.shoulderY, m.armUpperLen, m.armLowerLen, -Math.sin(malePhase) * 0.36, '#1f2b3d', '#3a2e2c', m.totalH);
+
+            // Chân trước & thân áo khoác mùa đông
+            drawLeg(m.x, m.hipY, m.legLen, malePhase, false, '#283145', '#3d302f', m.totalH);
+            drawTorsoAndScarf(m, malePhase, '#24344d', '#b84a45');
+            drawHeadAndHair(m, malePhase);
+
+            // ================= 2. VẼ KHỚP TAY NẮM NHAU (Giữa 2 lớp) =================
+            // Tay bạn nam đưa ra sau về phía bạn nữ
+            const maleHand = drawHoldingArm(m.x, m.shoulderY, idealHandX, idealHandY, m.armUpperLen, m.armLowerLen, 1, '#2b3e5c', m.totalH);
+            // Tay bạn nữ đưa ra trước về phía bạn nam
+            const femaleHand = drawHoldingArm(f.x, f.shoulderY, maleHand.hx, maleHand.hy, f.armUpperLen, f.armLowerLen, 1, '#c99375', f.totalH);
+
+            // Nút tay nắm chặt nhau (găng tay đan vào nhau)
+            const claspX = (maleHand.hx + femaleHand.hx) * 0.5;
+            const claspY = (maleHand.hy + femaleHand.hy) * 0.5;
+            ctx.fillStyle = '#4a3531';
+            ctx.beginPath();
+            ctx.arc(claspX + 1.5, claspY, Math.max(4.5, m.totalH * 0.028), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e8c4b0';
+            ctx.beginPath();
+            ctx.arc(claspX - 1.5, claspY + 0.5, Math.max(4, f.totalH * 0.025), 0, Math.PI * 2);
+            ctx.fill();
+
+            // ================= 3. VẼ BẠN NỮ (Lớp trước - bên trái) =================
+            // Chân sau & chân trước
+            drawLeg(f.x, f.hipY, f.legLen, femalePhase + Math.PI, true, '#3b2d38', '#4f332c', f.totalH);
+            drawLeg(f.x, f.hipY, f.legLen, femalePhase, false, '#4d3a49', '#664239', f.totalH);
+
+            // Thân áo khoác dạ ấm áp & đầu tóc xõa
+            drawTorsoAndScarf(f, femalePhase, '#d6a485', '#c45c6a');
+            drawHeadAndHair(f, femalePhase);
+
+            // Tay tự do của bạn nữ (tay trái - phía gần) đánh nhẹ
+            drawFreeArm(f.x, f.shoulderY, f.armUpperLen, f.armLowerLen, Math.sin(femalePhase) * 0.34, '#c79373', '#e8c4b0', f.totalH);
+
+            // ================= 4. SINH HƠI THỞ LẠNH TỪ MIỆNG =================
+            updateBreathTimers(m, f);
+
+            // ================= 5. NHÃN CHIỀU CAO (160 & 158) =================
+            // Đặt lệch hẳn lên trên và sang 2 bên để không che mặt, không che tóc, không đè nhau
+            drawHeightBadge(m, state.maleHeightCm, 'right', '#38bdf8');
+            drawHeightBadge(f, state.femaleHeightCm, 'left', '#fb7185');
+        }
+
+        /**
+         * Vẽ nhãn chiều cao ("160", "158") phía trên và lệch sang bên
+         */
+        function drawHeightBadge(m, heightVal, side, accentColor) {
+            const isRight = side === 'right';
+            // Điểm neo tinh tế nằm phía trên đỉnh đầu một khoảng nhỏ
+            const anchorX = m.x + (isRight ? m.headR * 0.55 : -m.headR * 0.55);
+            const anchorY = m.headTopY - 12;
+
+            // Vị trí nhãn lệch hẳn sang hai phía và cao hơn đỉnh đầu
+            const offsetX = isRight ? 54 : -54;
+            const offsetY = -36;
+            const badgeX = anchorX + offsetX;
+            const badgeY = Math.max(36, anchorY + offsetY);
+
+            ctx.save();
+
+            // Đường dẫn mảnh nối từ chấm tròn gần đỉnh đầu tới nhãn
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(anchorX, anchorY);
+            ctx.lineTo(anchorX + (isRight ? 18 : -18), badgeY);
+            ctx.lineTo(badgeX + (isRight ? -20 : 20), badgeY);
+            ctx.stroke();
+
+            // Chấm tròn nhỏ tinh tế tại điểm neo
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.arc(anchorX, anchorY, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            // Khung nhãn kính mờ (pill badge)
+            const text = String(heightVal);
+            ctx.font = '700 15px Inter, sans-serif';
+            const textW = ctx.measureText(text).width;
+            const pillW = Math.max(52, textW + 24);
+            const pillH = 28;
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(badgeX - pillW / 2, badgeY - pillH / 2, pillW, pillH, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            // Chấm màu nhận diện nhỏ bên trong nhãn
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.arc(badgeX - pillW / 2 + 10, badgeY, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Số chiều cao sắc nét
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, badgeX + 4, badgeY + 0.5);
+
+            ctx.restore();
+        }
+
+        /**
+         * Sinh và cập nhật hơi thở lạnh màu trắng mờ từ miệng hai nhân vật
+         */
+        function spawnBreath(mouthX, mouthY) {
+            for (let i = 0; i < 4; i++) {
+                breathParticles.push({
+                    x: mouthX + Math.random() * 4,
+                    y: mouthY + (Math.random() - 0.5) * 3,
+                    vx: 14 + Math.random() * 16 - state.currentSpeed * 12,
+                    vy: -10 - Math.random() * 14,
+                    r: 3.5 + Math.random() * 3.5,
+                    alpha: 0.42 + Math.random() * 0.2,
+                    life: 0,
+                    maxLife: 1.4 + Math.random() * 0.7
+                });
+            }
+        }
+
+        function updateBreathTimers(m, f) {
+            // Miệng của bạn nam và bạn nữ (phía bên phải đầu)
+            const dt = 0.016; // Xấp xỉ cho nhịp sinh hơi thở
+            maleBreathTimer -= dt;
+            femaleBreathTimer -= dt;
+
+            if (maleBreathTimer <= 0) {
+                spawnBreath(m.x + m.headR * 0.92, m.headCenterY + m.headR * 0.32);
+                maleBreathTimer = 2.6 + Math.random() * 1.1;
+            }
+            if (femaleBreathTimer <= 0) {
+                spawnBreath(f.x + f.headR * 0.92, f.headCenterY + f.headR * 0.32);
+                femaleBreathTimer = 2.8 + Math.random() * 1.2;
+            }
+        }
+
+        function updateAndDrawBreath(dt) {
+            for (let i = breathParticles.length - 1; i >= 0; i--) {
+                const p = breathParticles[i];
+                p.life += dt;
+                if (p.life >= p.maxLife) {
+                    breathParticles.splice(i, 1);
+                    continue;
+                }
+                const progress = p.life / p.maxLife;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.r += 11 * dt;
+                const currentAlpha = p.alpha * (1 - progress);
+
+                const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+                grad.addColorStop(0, `rgba(255, 255, 255, ${currentAlpha})`);
+                grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        /**
+         * Cập nhật và vẽ tuyết rơi nhiều lớp bay chéo theo gió
+         */
+        function updateAndDrawSnow(dt, isForeground) {
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < snowflakes.length; i++) {
+                const s = snowflakes[i];
+                const fg = s.layer > 0.65;
+                if (fg !== isForeground) continue;
+
+                // Cập nhật vị trí (chỉ cập nhật 1 lần mỗi frame)
+                s.y += s.speedY * dt;
+                s.x += (s.speedX - state.currentSpeed * (15 + s.layer * 25)) * dt + Math.sin(state.time * s.swayFreq + s.phase) * s.swayAmp * dt;
+
+                if (s.y > H + 10) {
+                    s.y = -10;
+                    s.x = Math.random() * (W + 120);
+                }
+                if (s.x < -20) {
+                    s.x = W + 20;
+                } else if (s.x > W + 40) {
+                    s.x = -10;
+                }
+
+                ctx.globalAlpha = s.alpha;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        /**
+         * Vòng lặp hoạt ảnh chính (requestAnimationFrame)
+         */
+        let lastTime = 0;
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+            lastTime = timestamp;
+
+            // Nội suy tốc độ mượt mà khi người dùng đổi nút tốc độ
+            state.currentSpeed += (state.targetSpeed - state.currentSpeed) * Math.min(1, dt * 6);
+            state.time += dt;
+            state.walkPhase += dt * 4.8 * state.currentSpeed;
+            state.worldOffset += dt * 95 * state.currentSpeed;
+
+            // Đường chân trời / mặt đất lối đi (chừa khoảng thoáng cho bảng điều khiển phía dưới)
+            const groundY = H * 0.72;
+
+            // 1. Bầu trời & Mặt trời hoàng hôn
+            drawSkyAndSun(groundY);
+
+            // 2. Đồi & hàng cây xa
+            drawFarBackground(groundY);
+
+            // 3. Tuyết rơi lớp xa/trung
+            updateAndDrawSnow(dt, false);
+
+            // 4. Công viên trung cảnh (cây phủ tuyết, ghế, đèn đường)
+            drawMidgroundPark(groundY);
+
+            // 5. Lối đi lát đá phủ tuyết
+            drawWalkway(groundY);
+
+            // 6. Hai nhân vật nắm tay đi bộ & nhãn chiều cao
+            drawCouple(groundY);
+
+            // 7. Làn hơi thở lạnh
+            updateAndDrawBreath(dt);
+
+            // 8. Tuyết rơi lớp tiền cảnh (hạt to hơn, gần camera)
+            updateAndDrawSnow(dt, true);
+
+            requestAnimationFrame(animate);
+        }
+
+        /**
+         * Gắn sự kiện cho bảng điều khiển (thanh trượt chiều cao & nút tốc độ)
+         */
+        function setupControls() {
+            const maleSlider = document.getElementById('maleHeightSlider');
+            const femaleSlider = document.getElementById('femaleHeightSlider');
+            const maleVal = document.getElementById('maleHeightVal');
+            const femaleVal = document.getElementById('femaleHeightVal');
+            const speedBtns = document.querySelectorAll('.speed-btn');
+
+            maleSlider.addEventListener('input', (e) => {
+                state.maleHeightCm = Number(e.target.value);
+                maleVal.textContent = `${state.maleHeightCm} cm`;
+            });
+
+            femaleSlider.addEventListener('input', (e) => {
+                state.femaleHeightCm = Number(e.target.value);
+                femaleVal.textContent = `${state.femaleHeightCm} cm`;
+            });
+
+            speedBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.getAttribute('data-speed');
+                    state.targetSpeed = SPEED_PRESETS[mode] || 1.0;
+
+                    // Cập nhật trạng thái nổi bật cho nút đang chọn
+                    speedBtns.forEach(b => {
+                        b.className = 'speed-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-white/10 hover:bg-white/20 text-white/85 border border-white/10';
+                    });
+                    btn.className = 'speed-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-lg shadow-orange-500/30 border border-orange-300/40';
+                });
+            });
+        }
+
+        // Khởi chạy ứng dụng khi tải trang xong
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            resizeCanvas();
+            setupControls();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
